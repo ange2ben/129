@@ -1,0 +1,700 @@
+{
+  "name": "Blog Post on wordpress",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 6 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "8cbfde0f-a7d2-4f8b-ba56-72e3866c0486",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "position": [
+        -1664,
+        32
+      ],
+      "typeVersion": 1.2
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.perplexity.ai/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "perplexityApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n \"model\": \"sonar-pro\",\n \"messages\": [\n {\n \"role\": \"system\",\n \"content\": \"Eres un asistente experto en generar artículos SEO en español neutro sobre startups tecnológicas. El tono debe ser educativo, práctico, reflexivo e inspirador.\"\n },\n {\n \"role\": \"user\",\n \"content\": \"Redacta un artículo basado en la tendencia más relevante del ecosistema de startups tecnológicas hispanohablantes del día.\\n\\nDevuelve la respuesta estrictamente en formato JSON con esta estructura:\\n{\\n \\\"title\\\": \\\"[título atractivo en una sola línea]\\\",\\n \\\"content\\\": \\\"[cuerpo del artículo en HTML limpio, sin caracteres escapados, sin markdown, sin saltos \\\\n, y sin comentarios externos. Usar solo etiquetas estándar de HTML como <p>, <h2>, <ul>, <li>, y <strong>. No uses etiquetas personalizadas ni scripts.]\\\"\\n}\\n\\nEl artículo debe:\\n- Tener entre 1000 y 1500 palabras.\\n- Incluir subtítulos usando <h2>.\\n- Iniciar con un gancho atractivo de máximo 3 frases dentro de <p>.\\n- Incluir al menos 2 datos estadísticos actuales con fuente (en texto).\\n- Ofrecer mínimo 3 consejos útiles, en formato de lista con <ul> y <li>.\\n- Terminar con una reflexión motivadora e invitación a sumarse a la comunidad (sin enlaces).\\n- Usar naturalmente palabras clave como: startups tecnológicas, innovación, emprendimiento, inversión, comunidad.\\n\\nNo agregues ningún texto ni explicación fuera del objeto JSON.\"\n }\n ]\n}\n",
+        "options": {}
+      },
+      "id": "c61b5d51-c649-480d-b257-0f5c6f56252c",
+      "name": "Research Topic- Perplexity",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        -1456,
+        32
+      ],
+      "typeVersion": 4.2,
+      "credentials": {
+        "perplexityApi": {
+          "id": "H4VGO348NxLSrlkk",
+          "name": "Perplexity account test"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "let rawContent = $input.first().json.choices[0].message.content;\n\n// Clean markdown code blocks if present\nrawContent = rawContent.replace(/```json\\n?|\\n?```/g, '').trim();\n\nlet data;\ntry {\n  data = JSON.parse(rawContent);\n} catch (e) {\n  // Attempt to extract JSON if there's surrounding text\n  const jsonMatch = rawContent.match(/\\{[\\s\\S]*\\}/);\n  if (jsonMatch) {\n    data = JSON.parse(jsonMatch[0]);\n  } else {\n    throw new Error('Could not parse JSON from Perplexity response');\n  }\n}\n\nfunction toSlug(text) {\n  return text\n    .toLowerCase()\n    .normalize(\"NFD\")\n    .replace(/[\\u0300-\\u036f]/g, \"\")\n    .replace(/[^a-z0-9\\s-]/g, \"\")\n    .replace(/\\s+/g, \"-\")\n    .replace(/-+/g, \"-\")\n    .replace(/^-|-$/g, \"\");\n}\n\nconst imageName = toSlug(data.title) + \".jpg\";\n\nreturn [\n  {\n    json: {\n      title: data.title,\n      content: data.content,\n      image_filename: imageName\n    }\n  }\n];"
+      },
+      "id": "805f6b2f-1739-4796-a513-1325003fd743",
+      "name": "Get Title, Content, and Image FileName",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        -1232,
+        32
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o-mini"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Generate a single-line English description of an editorial-style image to visually represent the following article.\n\nThe image must follow these rules:\n- Cinematic, editorial look (not cartoonish or abstract).\n- No visible text or logos.\n- Must work for a blog post featured image in Google News and Discover (ideal size: 1200x628 px).\n- The article title is: \"{{ $json.title }}\"\n- Article content: {{ $json.content }}.\n\nOutput just the English prompt, without quotes or formatting."
+            },
+            {
+              "content": "You are an expert in crafting AI image generation prompts for editorial and news images. You help generate cinematic, editorial-style prompts for blog images that perform well in Google News and Google Discover. Avoid any text or logos in the result.",
+              "role": "system"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "900b612e-631f-47ba-9baf-44e6f93a47b9",
+      "name": "Message a model",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "position": [
+        -1008,
+        32
+      ],
+      "typeVersion": 1.8,
+      "credentials": {
+        "openAiApi": {
+          "id": "JmYjAplbPU55r359",
+          "name": "OpenAi account test account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://cloud.leonardo.ai/api/rest/v1/generations",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n \"prompt\": \"{{ $json.message.content }}\",\n \"modelId\": \"6bef9f1b-29cb-40c7-b9df-32b51c1f67d3\",\n \"width\": 1280,\n \"height\": 720,\n \"sd_version\": \"v2\",\n \"num_images\": 1,\n \"promptMagic\": true,\n \"promptMagicStrength\": 0.5,\n \"public\": false,\n \"scheduler\": \"LEONARDO\",\n \"guidance_scale\": 7\n}",
+        "options": {}
+      },
+      "id": "867832e0-8bbc-4a10-8c1d-20840a33966f",
+      "name": "Leonardo: Create Post Image",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        -656,
+        32
+      ],
+      "retryOnFail": true,
+      "typeVersion": 4.2,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "apuIf4skwZoAFhbe",
+          "name": "Bearer Auth account test"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://cloud.leonardo.ai/api/rest/v1/generations/{{ $('Leonardo: Create Post Image').item.json.sdGenerationJob.generationId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7fa9c705-9072-4f50-99cd-950cbf4bef74",
+      "name": "Get Leonardo Image Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        -432,
+        0
+      ],
+      "retryOnFail": true,
+      "typeVersion": 4.2,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "apuIf4skwZoAFhbe",
+          "name": "Bearer Auth account test"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "132de601-8ca1-46b4-9ae3-67baa33f28ad",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "leftValue": "={{ $json.generations_by_pk.status }}",
+              "rightValue": "COMPLETE"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "98b47c99-5362-467e-8e99-d5b7d52e03fd",
+      "name": "If",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        -208,
+        -32
+      ],
+      "typeVersion": 2.2
+    },
+    {
+      "parameters": {
+        "amount": 5,
+        "unit": "seconds"
+      },
+      "id": "3f0e30eb-5f0c-4e38-8c20-1c4f45cd71a2",
+      "name": "Wait",
+      "type": "n8n-nodes-base.wait",
+      "position": [
+        16,
+        -32
+      ],
+      "webhookId": "d14af83a-15dc-4387-adf9-0f8b785faa0c",
+      "typeVersion": 1.1
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.generations_by_pk.generated_images[0].url }}",
+        "options": {}
+      },
+      "id": "d8f6bdd0-5c74-43ed-ae3ebc2ff2d6ed95",
+      "name": "Get Leonardo Image",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        16,
+        176
+      ],
+      "retryOnFail": true,
+      "typeVersion": 4.2
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://yourdomain.com/wp-json/wp/v2/media",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Disposition",
+              "value": "=attachment; filename=\"{{ $('Get Title, Content, and Image FileName').item.json.image_filename }}\""
+            },
+            {
+              "name": "Content-Type",
+              "value": "image/jpeg"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {}
+      },
+      "id": "9bf00be7-7912-4b01-b008-ac6e5281b195",
+      "name": "Upload Image to Wordpress",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        240,
+        176
+      ],
+      "retryOnFail": true,
+      "typeVersion": 4.2,
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "W2cl0Re06V1LS57L",
+          "name": "Unnamed credential 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://yourdomain.com/wp-json/wp/v2/media/{{ $json.id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "alt_text",
+              "value": "={{ $('Message a model').item.json.message.content }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b6d1cc78-8f4c-4f39-b8ec-ccb2424a7360",
+      "name": "Agregar ALT a la Imagen",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        464,
+        176
+      ],
+      "retryOnFail": true,
+      "typeVersion": 4.2,
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "W2cl0Re06V1LS57L",
+          "name": "Unnamed credential 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://yourdomain.com/wp-json/wp/v2/posts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {}
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n \"title\": \"{{ $('Get Title, Content, and Image FileName').item.json.title }}\",\n \"content\": \"{{ $('Get Title, Content, and Image FileName').item.json.content }}\",\n \"status\": \"publish\",\n \"categories\": [ 916 ],\n \"featured_media\": {{ $('Upload Image to Wordpress').item.json.id }}\n}",
+        "options": {}
+      },
+      "id": "fb2acf02-0782-4b60-a6aa-693ac64d4119",
+      "name": "Crear Post en Wordpress",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        672,
+        176
+      ],
+      "retryOnFail": true,
+      "typeVersion": 4.2,
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "W2cl0Re06V1LS57L",
+          "name": "Unnamed credential 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "1s3HKV8M3U8NvOp1CxERz8tnC9ibYmnB4Pztgv1ZjkOQ"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gid=0"
+        },
+        "columns": {
+          "value": {
+            "URL": "={{ $json.guid.raw }}",
+            "Tipo": "Post WP",
+            "Topic": "={{ $json.title.rendered }}",
+            "Status": "Posted",
+            "URL Imagen": "={{ $('Upload Image to Wordpress').item.json.guid.rendered }}",
+            "Contenido AI": "={{ $json.content.raw }}",
+            "Fecha del Posteo": "={{ $json.date }}"
+          },
+          "schema": [
+            {
+              "id": "Topic",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "Topic",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Tipo",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "Tipo",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "Status",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Contenido AI",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "Contenido AI",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Fecha del Posteo",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "Fecha del Posteo",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "URL",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "URL",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "URL Imagen",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "URL Imagen",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "Topic"
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "3d800340-7fdb-4f10-aba4-fb5c3100e3db",
+      "name": "Publicaciones Wordpress Startups y Tecnología",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [
+        896,
+        176
+      ],
+      "typeVersion": 4.5,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "XofgmdNoQGDzi8SU",
+          "name": "Google Sheets account 2030"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Problem in node ‘Get Title, Content, and Image FileName‘\nIf this happens, it is because the Json file was not created successfully before on Perplexity. AI Models still struggle with this.",
+        "height": 260
+      },
+      "id": "18fe92ca-520e-405e-83ef-38eaaa723a30",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1296,
+        208
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## ALT Images \nALT sigue siendo una de las características SEO importantes, junto al nombre del archivo de la imagen.",
+        "height": 100,
+        "width": 200
+      },
+      "id": "86807c1a-658b-41e0-8ba0-c1213c4eabbc",
+      "name": "Sticky Note1",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        384,
+        368
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## Generación de Imagen con LeonardoAI\nEl proceso de generación de la imagen es asíncrono, por lo que debemos preguntar si está listo cada cierto tiempo. 5 segundos son más que suficientes, y menos puede bloquearte el API.",
+        "height": 120,
+        "width": 540
+      },
+      "id": "d8d2abf7-09c1-4317-b082-e9e2cd93f701",
+      "name": "Sticky Note2",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -432,
+        400
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## Image Prompt\nLe pedimos a ChatGPT que nos ayude a generar el prompt que usaremos en LeonardoAI para la imagen. Si bien podemos ocupar OpenAI para la imagen, Leonardo es considerablemente más económico.",
+        "height": 200
+      },
+      "id": "1b3f044a-f579-4c98-be31-c46a4061386c",
+      "name": "Sticky Note3",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -992,
+        256
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## Publicamos\nSe genera la publicación incluyendo la imagen y la categoría."
+      },
+      "id": "fbbc2c09-5f99-463db240-1988ae2f8608",
+      "name": "Sticky Note4",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        624,
+        -32
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## Journal\nGeneramos una lista de las publicaciones que hemos hecho a través de este flujo"
+      },
+      "id": "310825cc-516e-4ac4-9fd3-070bd5e982fd",
+      "name": "Sticky Note5",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        880,
+        368
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## تم التحضير بواسطة م. أحمد الصيرفي\nلتعلم وتطوير مهاراتك في الأتمتة، زور موقعنا\n[ahmedelserafy.com](https://ahmedelserafy.com/automation_course)\n",
+        "height": 176,
+        "width": 1104,
+        "color": 4
+      },
+      "id": "9424ca95-7794-4c9b-a884-bc794ed7f5c0",
+      "name": "Sticky Note9",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -928,
+        -336
+      ],
+      "typeVersion": 1
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Research Topic- Perplexity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Research Topic- Perplexity": {
+      "main": [
+        [
+          {
+            "node": "Get Title, Content, and Image FileName",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Title, Content, and Image FileName": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Leonardo: Create Post Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leonardo: Create Post Image": {
+      "main": [
+        [
+          {
+            "node": "Get Leonardo Image Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Leonardo Image Status": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Get Leonardo Image",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Get Leonardo Image Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Leonardo Image": {
+      "main": [
+        [
+          {
+            "node": "Upload Image to Wordpress",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Image to Wordpress": {
+      "main": [
+        [
+          {
+            "node": "Agregar ALT a la Imagen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agregar ALT a la Imagen": {
+      "main": [
+        [
+          {
+            "node": "Crear Post en Wordpress",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crear Post en Wordpress": {
+      "main": [
+        [
+          {
+            "node": "Publicaciones Wordpress Startups y Tecnología",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  }
+}
